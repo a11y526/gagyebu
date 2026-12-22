@@ -211,6 +211,22 @@ function render(){
   $('dueTotal').innerHTML = !due.length ? '<span>남은 정산</span><b>0원</b>'
     : net >= 0 ? `<span>${esc(nm(O))}${josa(nm(O), '이', '가')} 보낼 돈</span><b>${won(net)}</b>` : `<span>내가 보낼 돈</span><b>${won(-net)}</b>`;
 
+  // ── 같이: 식비 말고 같이 쓴 것 (아직인 것 전부 + 이번 주기에 끝난 것)
+  const half = entries.filter(e => halfOther(e) && !e.canceled && !e.fixed_id && (!e.settled || inCyc(e))).sort((a, b) => a.d < b.d ? 1 : -1);
+  // 일부만 보냈으면 메모의 '○○원 남음'이 남은 돈
+  const left2 = e => { if (e.settled) return 0; const m = String(e.memo || '').match(/([\d,]+)원 남음/); return m ? +m[1].replace(/,/g, '') : e.amt / 2; };
+  const open2 = half.filter(e => !e.settled);
+  $('shareCard').hidden = !half.length;
+  $('shareCount').textContent = open2.length ? `아직 ${open2.length}건` : '';
+  $('shareList').innerHTML = half.map(e => `
+    <div class="it fx" data-row="${e.id}">${dateBox(e.d)}
+      <div class="p">${esc(e.place) || '제목 없음'}<small>${esc(nm(e.payer === W ? O : W))} → ${esc(nm(e.payer))} · 전체 ${won(e.amt)}</small></div>
+      <div class="a">${e.settled ? `${won(e.amt / 2)}<br><small>정산 끝</small>` : `${won(left2(e))}<br><button class="mini" data-settle="${e.id}">${e.payer === W ? '받음' : '보냄'}</button>`}</div>
+    </div>`).join('');
+  const net2 = open2.reduce((s, e) => s + (e.payer === W ? 1 : -1) * left2(e), 0);
+  $('shareTotal').innerHTML = !open2.length ? '<span>남은 돈</span><b>0원</b>'
+    : net2 >= 0 ? `<span>${esc(nm(O))}${josa(nm(O), '이', '가')} 보낼 돈</span><b>${won(net2)}</b>` : `<span>${esc(nm(W))}${josa(nm(W), '이', '가')} 보낼 돈</span><b>${won(-net2)}</b>`;
+
   // ── 같이: 같이 먹은 기록
   const joint = rows.filter(e => isJoint(e) && !halfOther(e)).reverse();
   $('joint').innerHTML = joint.length ? joint.map(rowHtml).join('') : '<div class="none">기록 없음</div>';
@@ -406,7 +422,7 @@ function sheetHtml(){
     ${prop('분류', opts('cat', catList, o.cat))}
     ${prop('나눔', opts('split', SPLIT_PICK.includes(o.split) ? SPLIT_PICK : [...SPLIT_PICK, o.split], o.split, k => SPLIT[k]))}
     ${joint && partner ? prop('결제', opts('payer', [me, partner], o.payer, k => nm(k))) : ''}
-    ${o.split === 'half' ? prop('정산', opts('settled', [false, true], o.settled, v => v ? '끝남' : '아직')) : ''}
+    ${o.split === 'half' || halfOther(o) ? prop('정산', opts('settled', [false, true], o.settled, v => v ? '끝남' : '아직')) : ''}
     ${showShare(o) ? prop('내 몫', `<span style="font-weight:700;padding:0 8px">${won(share(o, me))}</span>`) : ''}
     ${prop('상태', opts('canceled', [false, true], !!o.canceled, v => v ? '취소됨' : '결제됨'))}
     ${o.payer === me ? prop('고정비', `<div class="opts">${[['', '아님'], ...fixed.map(f => [f.id, f.name || '제목 없음'])].map(([id, n]) => `<button data-link-fixed="${id}" class="${(o.fixed_id || '') === id ? 'on' : ''}">${esc(n)}</button>`).join('')}<button data-link-fixed="new" class="addfx">＋ 새 고정비로</button></div>`) : ''}
@@ -567,7 +583,7 @@ $('sheetBody').addEventListener('click', async ev => {
   if (v === 'true' || v === 'false') v = v === 'true';
   const o = cur.obj, patch = { [key]: v };
   o[key] = v;
-  if (key === 'split' && v === 'half'){ o.settled = false; patch.settled = false; }
+  if (key === 'split' && (v === 'half' || (v === 'together' && !isFood(o)))){ o.settled = false; patch.settled = false; }
   if (key === 'split' && v === 'solo' && o.payer !== me){ o.payer = me; patch.payer = me; }
   queueSave(tableOf(cur.kind), o.id, patch);
   $('sheetBody').innerHTML = sheetHtml(); growMemo(); render();
@@ -691,8 +707,8 @@ document.addEventListener('click', async ev => {
   const hb = t.closest('[data-half]');
   if (hb){
     const o = entries.find(r => r.id === hb.dataset.half); if (!o) return;
-    o.split = 'together'; render(); toast(isFood(o) ? `'${o.place || '기록'}' 같이 먹은 기록으로 옮겼어요` : `'${o.place || '기록'}' 둘이 반씩 나눴어요`);
-    const { error } = await sb.from('gb_entries').update({ split: 'together' }).eq('id', o.id);
+    o.split = 'together'; o.settled = false; render(); toast(isFood(o) ? `'${o.place || '기록'}' 같이 먹은 기록으로 옮겼어요` : `'${o.place || '기록'}' 둘이 반씩 나눴어요`);
+    const { error } = await sb.from('gb_entries').update({ split: 'together', settled: false }).eq('id', o.id);
     if (error){ o.split = 'solo'; render(); toast('저장하지 못했어요'); }
     return;
   }
