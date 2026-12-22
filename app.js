@@ -43,7 +43,6 @@ let income = [];          // 내 월급 [{cycle_start, amt, paid_on, memo}]
 let entries = [];         // 이번 주기 + 지난 주기 (RLS로 보이는 것만)
 let fixed = [];           // 내 고정비
 let fixedPaid = [];       // 주기마다 실제로 나간 고정비
-let partnerHidden = 0;    // 상대가 혼자 먹은 식비(합계만 받음)
 let cycOffset = 0;        // 0 = 이번 주기
 let soloShown = SOLO_PAGE;
 let dupIds = new Set();
@@ -105,22 +104,15 @@ function toast(msg){
 // ───────── 불러오기 ─────────
 async function loadAll(){
   const cyc = cycleAt(cycOffset), prev = cycleAt(cycOffset - 1);
-  const [ent, fx, inc, ft, ex, fp] = await Promise.all([
+  const [ent, fx, inc, ex, fp] = await Promise.all([
     sb.from('gb_entries').select('*').gte('d', prev.start).lte('d', cyc.end).order('d').order('created_at'),
     sb.from('gb_fixed').select('*').order('sort').order('created_at'),
     sb.from('gb_income').select('*').order('cycle_start'),
-    sb.rpc('gb_food_totals', { p_start: cyc.start, p_end: cyc.end }),
     sb.from('gb_extra').select('*').gte('d', addDays(cyc.end, -366)).order('d', { ascending: false }),
     sb.from('gb_fixed_paid').select('*').gte('cycle_start', prev.start).lte('cycle_start', cyc.start),
   ]);
-  for (const r of [ent, fx, inc, ft, ex, fp]) if (r.error) { toast('불러오지 못했어요. 새로고침해 주세요'); console.error(r.error); return; }
+  for (const r of [ent, fx, inc, ex, fp]) if (r.error) { toast('불러오지 못했어요. 새로고침해 주세요'); console.error(r.error); return; }
   entries = ent.data; fixed = fx.data; income = inc.data; extras = ex.data; fixedPaid = fp.data;
-  // 상대의 혼자 먹은 식비 = 전체 합계 − 내가 볼 수 있는 같이 먹은 기록의 상대 몫
-  if (partner){
-    const tot = ft.data.find(x => x.user_id === partner)?.food || 0;
-    const visible = entries.filter(e => e.d >= cyc.start && e.d <= cyc.end && isFood(e)).reduce((s, e) => s + share(e, partner), 0);
-    partnerHidden = Math.max(0, tot - visible);
-  }
   render();
 }
 let reloadT;
@@ -181,9 +173,9 @@ function render(){
 
   // ── 같이: 식비판
   const lim = { [W]: members[W].food_limit, ...(O ? { [O]: members[O].food_limit } : {}) };
-  const food = rows.filter(e => !e.fixed && isFood(e));
+  const food = rows.filter(e => !e.fixed && isFood(e) && isJoint(e));   // 식비판은 '같이' 먹은 것만 (2026-12-22)
   const f = { [W]: food.reduce((s, e) => s + share(e, W), 0) };
-  if (O) f[O] = food.reduce((s, e) => s + share(e, O), 0) + partnerHidden;
+  if (O) f[O] = food.reduce((s, e) => s + share(e, O), 0);
   const cap = Object.values(lim).reduce((a, b) => a + b, 0);
   const tot = Object.values(f).reduce((a, b) => a + b, 0);
   $('foodCap').textContent = O ? `둘이 합쳐 ${man(cap)}` : man(cap);
