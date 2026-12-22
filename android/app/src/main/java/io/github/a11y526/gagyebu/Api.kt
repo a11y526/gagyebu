@@ -8,8 +8,8 @@ import java.net.URL
 // 공개해도 되는 값만 (Supabase 주소와 공개 키). 결제 기록은 '휴대폰 열쇠'로만 넣는다.
 object Api {
     const val SITE = "https://a11y526.github.io/gagyebu/"
-    private const val URL_BASE = "https://sxejmhkevefwnpwldczt.supabase.co/rest/v1/rpc/"
-    private const val KEY = "sb_publishable_gdlN0VcGUXOPkXLSqfJn0Q_VYES-EwK"
+    private const val URL_BASE = "https://vjnllzkdhwggarpgyfxq.supabase.co/rest/v1/rpc/"
+    private const val KEY = "sb_publishable_Hf5VSCHQ4Ar2njO6GqcQew_c89dd8ff"
 
     fun key(ctx: Context): String? = ctx.getSharedPreferences("gb", Context.MODE_PRIVATE).getString("phone_key", null)
     fun setKey(ctx: Context, k: String?) { ctx.getSharedPreferences("gb", Context.MODE_PRIVATE).edit().putString("phone_key", k).apply() }

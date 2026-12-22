@@ -7,8 +7,8 @@
 # 열쇠는 단축어 파일 안에만 들어감. 저장소에 넣지 말 것.
 import plistlib, subprocess, sys, uuid, os, tempfile
 
-URL = 'https://sxejmhkevefwnpwldczt.supabase.co/rest/v1/rpc/gb_phone_sms'
-PUB = 'sb_publishable_gdlN0VcGUXOPkXLSqfJn0Q_VYES-EwK'
+URL = 'https://vjnllzkdhwggarpgyfxq.supabase.co/rest/v1/rpc/gb_phone_sms'
+PUB = 'sb_publishable_Hf5VSCHQ4Ar2njO6GqcQew_c89dd8ff'
 OBJ = '￼'
 
 def U(): return str(uuid.uuid4()).upper()
