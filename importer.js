@@ -78,7 +78,7 @@ export async function readBankFile(file, password){
 
 // 뱅크샐러드 분류 → 앱 분류
 export function mapCat(big, small){
-  if (big === '식비') return small === '식재료' ? '장보기' : small === '배달' ? '배달' : '외식';
+  if (big === '식비') return ['식재료','고기'].includes(small) ? '장보기' : small === '배달' ? '배달' : '외식';
   if (big === '카페/간식') return '카페·간식';
   if (big === '술/유흥') return '외식';
   if (big === '생활') return small === '마트' ? '장보기' : small === '편의점' ? '카페·간식' : ['생필품','가구/가전'].includes(small) ? '쇼핑' : '기타';
